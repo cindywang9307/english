@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>生字練習</title>
+  <meta name="claude:search" content="Vocabulary practice app with Chinese meanings. Flashcards, multiple choice, write-the-meaning mode, wrong-answer book and starred words to review.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>
+    /* ===== 主題變數 ===== */
+    :root {
+      --bg: #fff7f9; --fg: #1c1c1e; --card: #fff; --ac: #ff8fb3; --sh: #ff8fb3;
+      --ok: #a8e8c3; --no: #ffb3b3; --bd: #1c1c1e; --pk: #ffe0ea; --star: #ffd84d;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme=light]) {
+        --bg: #141214; --fg: #f5f2f3; --card: #1f1c1f; --bd: #f5f2f3;
+        --ok: #7fd6a4; --no: #ff9a9a; --pk: #3a2530;
+      }
+    }
+
+    /* ===== 版面：一個畫面放得下，不用捲動 ===== */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.5 "Noto Sans TC", system-ui, sans-serif;
+    }
+    main {
+      max-width: 520px; height: 100%; margin: 0 auto; padding: 12px 14px 14px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* ===== 按鈕、下拉、輸入框 ===== */
+    button, select, input {
+      font: inherit; color: var(--fg); background: var(--card);
+      border: 1.5px solid var(--bd); border-radius: 12px;
+    }
+    button { padding: 8px 12px; font-weight: 600; cursor: pointer; transition: transform .1s; }
+    button:active { transform: translate(1px, 1px); }
+    button[disabled] { opacity: .4; }
+    select { padding: 8px 10px; font-size: 14px; min-width: 0; }
+    input { width: 100%; padding: 10px 12px; font-size: 18px; text-align: center; }
+    input:focus { outline: 2px solid var(--ac); border-color: transparent; }
+    .row { display: flex; gap: 8px; }
+    .row > button { flex: 1; }
+    .ok, button.ok, .opts button.ok { background: var(--ok); color: #1c1c1e; }
+    .no, button.no, .opts button.no { background: var(--no); color: #1c1c1e; }
+    .p { background: var(--fg); color: var(--bg); }
+
+    /* ===== 標題列 ===== */
+    .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hd h1 { margin: 0; font-size: 22px; font-weight: 800; white-space: nowrap; }
+    .hd h1 small { font-size: 13px; font-weight: 600; opacity: .6; margin-left: 4px; }
+    .hbtns { display: flex; gap: 6px; }
+    .hbtns button { padding: 5px 11px; font-size: 14px; border-radius: 999px; }
+
+    /* ===== 模式切換、範圍與題數 ===== */
+    #modes { display: flex; gap: 4px; padding: 4px; border: 1.5px solid var(--bd); border-radius: 999px; background: var(--card); }
+    #modes button { flex: 1; min-width: 0; padding: 7px 4px; font-size: 13px; border: 0; border-radius: 999px; background: none; white-space: nowrap; }
+    #modes button.on { background: var(--ac); color: #1c1c1e; }
+    .controls #rg { flex: 1; min-width: 0; text-align: left; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .controls #cnt { flex: 0 0 auto; }
+    #go { flex: 0 0 auto; background: var(--fg); color: var(--bg); white-space: nowrap; }
+
+    /* ===== 進度 ===== */
+    #st { font-size: 13px; opacity: .65; }
+    #pb { height: 6px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--fg) 12%, transparent); }
+    #pi { display: block; height: 100%; width: 0; background: var(--ac); transition: width .3s; }
+
+    /* ===== 題目區 ===== */
+    #box { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+    #box > .row, #box input, #fb, .opts { flex: none; }
+    .card {
+      flex: 1; min-height: 90px; padding: 16px; gap: 8px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      background: var(--card); border: 1.5px solid var(--bd); border-radius: 22px;
+      box-shadow: 4px 4px 0 var(--sh); animation: pop .25s ease;
+    }
+    .card.ok { background: var(--ok); color: #1c1c1e; }
+    .card.no { background: var(--no); color: #1c1c1e; }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .q { font-size: 32px; font-weight: 800; line-height: 1.25; word-break: break-word; }
+    .s { font-size: 14px; opacity: .65; }
+    #c { cursor: pointer; user-select: none; }
+    .opts { display: grid; gap: 7px; }
+    .opts button { text-align: left; padding: 11px 14px; font-size: 16px; border-radius: 14px; }
+    #jb button, .action-btn { padding: 12px; font-size: 16px; }
+    #fb .card { flex: none; min-height: 0; padding: 10px; box-shadow: none; }
+    #fb .q { font-size: 20px; }
+
+    /* ===== 卡片上的星號與發音 ===== */
+    #star, #spk {
+      position: absolute; top: 10px; z-index: 2; width: 38px; height: 38px; padding: 0;
+      border-radius: 50%; font-size: 20px; line-height: 1;
+    }
+    #star { right: 10px; }
+    #spk { left: 10px; font-size: 18px; }
+    #star.on { background: var(--star); color: #1c1c1e; }
+
+    /* ===== 星號／錯題本面板 ===== */
+    #pn, #rs {
+      position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--bg); color: var(--fg);
+      display: flex; flex-direction: column; gap: 8px;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+    #pn[hidden], #rs[hidden] { display: none; }
+    #pn > *, #rs > * { width: 100%; max-width: 520px; align-self: center; flex: none; }
+    #psearch { text-align: left; font-size: 16px; }
+    .pn-h { display: flex; align-items: center; gap: 8px; }
+    .pn-h b { flex: 1; font-size: 20px; }
+    .pn-t { font-weight: 700; margin-top: 6px; }
+    .bar { display: flex; gap: 6px; margin: 6px 0; }
+    .bar button { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
+    .bar button.add, .bar button.del { flex: 1; color: #1c1c1e; }
+    .bar button.add { background: var(--ok); }
+    .bar button.del { background: var(--no); }
+    .pr {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 6px; cursor: pointer;
+      background: var(--card); border: 1.5px solid var(--bd); border-radius: 14px;
+    }
+    .pr > div { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+    .chip.on { background: var(--ac); color: #1c1c1e; }
+    .pr input { width: 22px; height: 22px; padding: 0; flex: none; accent-color: var(--ac); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hd">
+      <h1>🎀 生字練習 <small>第一回</small></h1>
+      <div id="totalInfo" hidden></div>
+      <div class="hbtns"><button id="openStar" type="button">⭐ <b id="nStar">0</b></button><button id="openWrong" type="button">📕 <b id="nWrong">0</b></button></div>
+    </div>
+
+    <!-- 練習模式切換 -->
+    <div class="row" id="modes"></div>
+
+    <!-- 範圍、題數與開始按鈕 -->
+    <div class="row controls">
+      <button id="rg" type="button" aria-label="選擇練習範圍"></button>
+      <select id="cnt" aria-label="選擇題數">
+        <option value="5">5 題</option>
+        <option value="10" selected>10 題</option>
+        <option value="20">20 題</option>
+        <option value="30">30 題</option>
+        <option value="0">全部</option>
+      </select>
+      <button id="go">🔀 重新開始</button>
+    </div>
+
+    <!-- 進度資訊與進度條 -->
+    <div class="s" id="st"></div>
+    <div id="pb"><i id="pi"></i></div>
+
+    <!-- 題目顯示區域 -->
+    <div id="box"></div>
+  </main>
+
+  <script>
+    // ===== 1. 生字資料 =====
+    const RAW = `accept|接受
+accommodate|容納
+according to|根據
+acquire|取得
+addition|添加物、加分項目
+adhere|遵守
+adjacent|相鄰的
+Administrative|管理的
+advised（Please be advised that）|謹此通知您／通知
+afraid|恐怕
+aisles|通道
+alignments|結盟
+almost|幾乎
+Also|也、此外
+Although|雖然
+amid|在……之中
+Among（Among other things）|尤其、除了其他事之外
+anticipated|預料
+appeal|吸引
+appetiser|前菜
+apple-cider donuts|氣泡飲
+appliance（household appliance）|家用電器
+approve（is approving）|核準（被核準）
+arbitrary|任意的
+aromatic|芳香
+arrangement|安排
+As a matter of fact|事實上
+as well as|以及
+Assemble|集合
+assembly|組裝
+assorted|分類
+Assuming|假設
+assured|放心的
+attached|附件中
+attend|出席
+attendees|出席者、參加者
+auction|拍賣
+audience（audience members）|各位觀眾
+authority|權力
+available|可用的
+Because|因為
+beneficial|有益的
+bolts|螺栓
+booklet|小冊子
+botanical|植物的
+brake|剎車
+branch|分館
+brochure|小冊子
+bustling|熱鬧
+By comparison|比較起來
+by using|藉由……的方式（用來修飾 v.）
+catering services|外燴服務
+caters|提供餐飲服務
+ceilings|天花板
+centre|中心
+certificate|證書、禮券
+charitable（charitable organizations）|慈善機構
+Coalition|聯盟
+collectively|全體的
+compact|精簡的
+compensation|薪資福利
+competitively|好勝的
+components|零件
+composing|排版
+concern|顧慮
+concerned|關切、顧慮
+Conference|會議
+conflicts|衝突
+consultant|顧問
+contributed|貢獻
+coordinates|協調
+Council|委員會
+courier|快遞
+creating|創造（優越的數位影像）
+criticized|批評
+culinary|料理的（體驗）
+cushioning|緩衝物
+custom-baked|客製化烘焙
+customize|客製化的
+custom-made|客製化
+delectable|美味的
+delights|美味佳餚
+determined|判定
+dietary|飲食的
+distribute|分發
+distribution|分佈
+Docking|靠岸、進港
+domestic flight|國內的航班
+drainage|排水
+eateries|小餐館
+elements|元素
+Emerging|新興的
+emissions|排放
+enables|使……能夠
+enrolled|報名
+ensure|確保
+enthusiasm|熱情的
+equips|配備、使具備
+estate（real estate professionals）|房地產專業人士
+excel in|在……表現傑出
+expansive|廣闊的
+expect（expects / expected）|期望、預期
+expectations|期望
+expedite|加速
+expiration|到期
+expire|到期
+exterior|外部
+far|遠、夠遠
+feasible|可行的
+features|特徵
+fellow|同伴
+finalize|定案
+flattened|扁平的
+flowing|流
+former|先前的
+forum|討論區
+fraction|一小部份（非常便宜）
+Freelance|自由接案
+gala|盛會
+gathering|集會
+generated|產生
+generous|優渥的
+greenhouse gas|溫室氣體
+grilling|燒烤
+guidance|指導
+handbook|手冊
+handcrafted|手作的
+handlers|搬運員
+headed|帶領
+heritage|（文化）傳統
+hire|僱用
+hone|磨練
+Horticulture|園藝學
+ideal|理想的
+if you should ...|萬一
+IMMEDIATE（FOR IMMEDIATE RELEASE）|立即的／即時發佈（可供媒體即時發佈）
+In light of|有鑑於
+in many cases|在許多情況下
+inattentive|粗心的
+incentives|優惠方案
+incorporate|納入
+Indeed|實際上
+independent|獨立的
+indicated|指出
+individualized|個人化的
+infusion|融合
+innovative|創新的
+inspect|檢查
+intend|打算
+interior|內部
+invoice|發票
+invoicing|開立（發票）
+issuance|開立
+jewel|珠寶
+judged|判定
+Just as|正如
+keen|渴望
+kind|好意
+laid-back|悠閒的
+landscaped|(n.) 風景、(v.) 美化
+led to|導致
+lit|發亮的
+live up to|不負……的
+look forward|期待
+malfunction|故障
+management|管理
+marble|大理石
+Marinated|醃製
+measurements|測量
+merchandise|商品
+merge|合併
+multilayer|多層的
+multiple|多種的
+native|當地的、原生的
+necessary|必要的
+occurs|發生
+offer|提供
+on track|步入正軌
+operates|經營
+opt（opt out）|選擇退出
+ordeal|折磨／苦差事
+organizational|組織的
+organizer|（……）者
+Otherwise|否則、不然
+outlines|摘要
+overlook|輕忽
+overtighten|過度旋緊
+panel|專門小組
+pastry|糕點
+performed|執行
+perks|福利
+pollutants|污染
+portion|一份
+praised|讚美
+predicts|預測
+premier|首要的
+presentations|發表
+pricier|更貴的
+privileges|特權
+Profiled|簡介
+prohibit|禁止
+property|財產、房產、地產
+proposals|提案
+providers|提供者
+quarter|（季？）
+query|詢問
+realize|明白
+receipt|收據
+receptions|宴會
+recognized|著名的
+recreate|重製
+reduce|減少
+regardless|無論
+region|地區
+Registration|登記
+rehearsal|彩排
+reimbursement|補助／報銷
+remain|維持
+remodeling|改造
+renovation|翻新
+renowned|知名的
+representatives|代表
+residents|居民
+respective|各自的
+responsibility|責任
+résumé|履歷表
+retail|零售
+revised|修改
+revolutionized|使……徹底改變
+role|角色
+rollout|推出
+schedule|時程
+screws|螺絲
+selection|選擇
+serving up|提供
+settled|已解決
+shallow|淺的
+so happens|剛好
+soil mix|土壤混合
+solely|完全
+soon|早、快、夠早
+spares no effort|不遺餘力
+staging techniques|房位佈置技巧
+standards|標準
+storing|儲藏
+stunning|極美的
+substantial harvest|價值巨大的農作物
+suggested|提出、指出
+sunken|下陷的
+superfluous|多餘的
+superior|優越的
+supplemental|補充的
+supplies|提供
+support|你的「支持」
+surplus|多餘
+sweeping|全面的
+tailors|裁縫師
+tiles|瓷磚
+to benefit|為了、資助……
+trade publication|商業刊物
+transit|運輸
+treats|零食
+trial（trial run）|試講
+tuition|學費
+Undeterred|不氣馀的
+unimaginable|難以想像的
+upward / mobility（upward and global mobility）|向上競爭 & 全球調動的機會
+used to|曾經
+venue(s)|場地
+verify|確認
+vetted（vetted groups）|審查合格的團體
+vice|副
+warranty coverage|保固範圍
+wheel alignment|四輪定位
+willing|願意
+wise|明智的
+yielded|出產`;
+
+    // 解析字庫，建立 { w: 完整英文, m: 中文意思, b: 基礎詞彙, l: 大寫首字母 }
+    const ALL = RAW.trim().split("\n").map(line => {
+      const [w, m] = line.split("|");
+      const b = w.replace(/[（(].*$/, "").trim();
+      return { w, m, b, l: b[0].toUpperCase() };
+    });
+
+    // 常用區間定義
+    const RANGES = [
+      { id: "A-E", label: "A–E", from: "A", to: "E" },
+      { id: "F-H", label: "F–H", from: "F", to: "H" },
+      { id: "I-O", label: "I–O", from: "I", to: "O" },
+      { id: "P-Z", label: "P–Z", from: "P", to: "Z" }
+    ];
+
+    // ===== 2. 狀態與工具函式 =====
+    const $ = id => document.getElementById(id);
+    const box = $("box");
+
+    // 避免 HTML 跳脫問題
+    const esc = s => String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // 安全讀取／儲存錯題本
+    function loadWrong() {
+      try {
+        const saved = localStorage.getItem("w");
+        return new Set(saved ? JSON.parse(saved) : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    const wrong = loadWrong();
+
+    // 間隔重複（Leitner 盒子 0–5）：答對升一盒、答錯回到第 0 盒，盒子越高複習間隔越長
+    const DAYS = [0, 1, 3, 7, 14, 30];
+    const lt = (() => {
+      try { return JSON.parse(localStorage.getItem("lt") || "{}"); }
+      catch (e) { return {}; }
+    })();
+    const saveLt = () => { try { localStorage.setItem("lt", JSON.stringify(lt)); } catch (e) {} };
+    const dueCount = () => ALL.filter(x => lt[x.b] && lt[x.b].d <= Date.now()).length;
+    let missed = new Set();
+
+    const stars = (() => {
+      try { return new Set(JSON.parse(localStorage.getItem("s") || "[]")); }
+      catch (e) { return new Set(); }
+    })();
+
+    function saveStars() {
+      try { localStorage.setItem("s", JSON.stringify([...stars])); } catch (e) {}
+      syncStarOptionLabel();
+    }
+
+    function saveWrong() {
+      try {
+        localStorage.setItem("w", JSON.stringify([...wrong]));
+      } catch (e) {
+        // 忽略無痕模式或儲存空間受限時的錯誤
+      }
+    }
+
+    // Fisher-Yates 洗牌演算法
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let j = a.length - 1; j > 0; j--) {
+        const k = Math.floor(Math.random() * (j + 1));
+        [a[j], a[k]] = [a[k], a[j]];
+      }
+      return a;
+    }
+
+    const MODES = {
+      card: "🃏 閃卡",
+      e2c: "英→中選擇",
+      c2e: "中→英選擇",
+      spell: "✍️ 寫中文"
+    };
+
+    let mode = "card";
+    let deck = [];
+    let idx = 0;
+    let score = 0;
+    let flip = false;
+    let nextTimer = null;
+
+    // ===== 3. 初始化介面元件 =====
+    const letters = [...new Set(ALL.map(x => x.l))].sort();
+    $("totalInfo").textContent = `${letters[0]}–${letters[letters.length - 1]} · 共 ${ALL.length} 字`;
+
+    // 渲染模式按鈕
+    $("modes").innerHTML = Object.entries(MODES)
+      .map(([k, label]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}">${label}</button>`)
+      .join("");
+
+    $("modes").onclick = e => {
+      const btn = e.target.closest("button[data-m]");
+      if (!btn) return;
+      mode = btn.dataset.m;
+      [...$("modes").children].forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+      start();
+    };
+
+    // ===== 範圍（可複選）=====
+    // rsel 為空 = 第一回全部；"~" 智慧複習（只能單獨用）；"!" 錯題；"*" 星號；其餘為字母或區間 id
+    const rsel = new Set();
+    const rangeCount = r => ALL.filter(x => x.l >= r.from && x.l <= r.to).length;
+
+    function updateRangeUI() {
+      const names = [...rsel].map(t =>
+        t === "!" ? "📕 錯題" : t === "*" ? "⭐ 星號" : t === "~" ? "🧠 智慧複習" : (RANGES.find(r => r.id === t) || { label: t }).label);
+      $("rg").textContent = (names.length ? names.join("、") : `第一回 全部（${ALL.length}）`) + " ▾";
+      if ($("rs") && !$("rs").hidden) renderRangeSheet();
+      updateCounts();
+    }
+
+    function renderRangeSheet() {
+      const chip = (t, label) => `<button type="button" class="chip${(t === "" ? !rsel.size : rsel.has(t)) ? " on" : ""}" data-t="${t}">${label}</button>`;
+      $("rs").innerHTML = `
+        <div class="pn-h"><b>選擇範圍</b><button id="rsdone" type="button" class="p">完成</button></div>
+        <div class="s">可以複選，例如 F–H 加 I–O。</div>
+        <div class="chips">
+          ${chip("", `第一回 全部（${ALL.length}）`)}
+          ${chip("~", `🧠 智慧複習（到期 ${dueCount()}）`)}
+          ${chip("*", `⭐ 星號（${stars.size}）`)}
+          ${chip("!", `📕 錯題（${wrong.size}）`)}
+        </div>
+        <div class="pn-t">字母區間</div>
+        <div class="chips">${RANGES.map(r => chip(r.id, `${r.label}（${rangeCount(r)}）`)).join("")}</div>
+        <div class="pn-t">單一字母</div>
+        <div class="chips">${letters.map(l => chip(l, `${l}（${ALL.filter(x => x.l === l).length}）`)).join("")}</div>`;
+    }
+
+    function openRangeSheet() {
+      let rs = $("rs");
+      if (!rs) {
+        rs = document.createElement("div");
+        rs.id = "rs";
+        document.body.appendChild(rs);
+        rs.onclick = e => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          if (b.id === "rsdone") { rs.hidden = true; start(); return; }
+          const t = b.dataset.t;
+          if (t === undefined) return;
+          if (t === "") rsel.clear();
+          else if (t === "~") { const had = rsel.has("~"); rsel.clear(); if (!had) rsel.add("~"); }
+          else { rsel.delete("~"); if (rsel.has(t)) rsel.delete(t); else rsel.add(t); }
+          updateRangeUI();
+        };
+      }
+      rs.hidden = false;
+      renderRangeSheet();
+    }
+
+    function syncWrongOptionLabel() { updateRangeUI(); }
+
+    updateRangeUI();
+    $("rg").onclick = openRangeSheet;
+    $("cnt").onchange = start;
+    $("go").onclick = start;
+
+    function syncStarOptionLabel() { updateRangeUI(); }
+
+    // ===== 4. 篩選題庫與開始練習 =====
+    function poolFor(t) {
+      if (t === "!") return ALL.filter(x => wrong.has(x.b));
+      if (t === "*") return ALL.filter(x => stars.has(x.b));
+      const r = RANGES.find(r => r.id === t);
+      if (r) return ALL.filter(x => x.l >= r.from && x.l <= r.to);
+      return ALL.filter(x => x.l === t);
+    }
+
+    function getFilteredPool() {
+      if (!rsel.size) return ALL;
+      const hit = new Set();
+      rsel.forEach(t => poolFor(t).forEach(x => hit.add(x)));
+      return ALL.filter(x => hit.has(x));
+    }
+
+    function start() {
+      // 清除上一輪尚未執行的自動跳題計時器
+      if (nextTimer) {
+        clearTimeout(nextTimer);
+        nextTimer = null;
+      }
+
+      let smart = false;
+      let pool;
+      if (rsel.has("~")) {
+        // 智慧複習：到期的字（盒子低的優先）→ 還沒練過的新字
+        const now = Date.now();
+        const due = ALL.filter(x => lt[x.b] && lt[x.b].d <= now)
+          .sort((a, b) => lt[a.b].b - lt[b.b].b || Math.random() - 0.5);
+        pool = [...due, ...shuffle(ALL.filter(x => !lt[x.b]))];
+        smart = true;
+      } else {
+        pool = getFilteredPool();
+      }
+      missed = new Set();
+      if (!pool.length) {
+        box.innerHTML = `<div class="card"><div class="q">🎉</div><div class="s">這個範圍目前沒有生字</div></div>`;
+        $("st").textContent = `錯題本 ${wrong.size}`;
+        $("pi").style.width = "0%";
+        return;
+      }
+
+      deck = smart ? pool : shuffle(pool);
+      const limit = Number($("cnt").value);
+      if (limit > 0) deck = deck.slice(0, limit);
+
+      idx = 0;
+      score = 0;
+      show();
+    }
+
+    function mark(item, isCorrect) {
+      if (isCorrect) {
+        wrong.delete(item.b);
+      } else {
+        wrong.add(item.b);
+      }
+      saveWrong();
+      const rec = lt[item.b] || { b: 0, d: 0 };
+      if (isCorrect) {
+        rec.b = Math.min(5, rec.b + 1);
+      } else {
+        rec.b = 0;
+        missed.add(item.b);
+      }
+      rec.d = Date.now() + DAYS[rec.b] * 864e5;
+      lt[item.b] = rec;
+      saveLt();
+      syncWrongOptionLabel();
+      syncStarOptionLabel();
+    }
+
+    function startWith(items) {
+      if (nextTimer) { clearTimeout(nextTimer); nextTimer = null; }
+      deck = shuffle(items);
+      idx = 0;
+      score = 0;
+      missed = new Set();
+      show();
+    }
+
+    function masteryText() {
+      const seen = ALL.filter(x => lt[x.b]).length;
+      const done = ALL.filter(x => lt[x.b] && lt[x.b].b >= 4).length;
+      return `熟悉 ${done}・學習中 ${seen - done}・新字 ${ALL.length - seen}`;
+    }
+
+    // ===== 5. 渲染各模式題目 =====
+    function show() {
+      $("st").textContent = `第 ${Math.min(idx + 1, deck.length)} / ${deck.length} 題　答對 ${score}　錯題本 ${wrong.size}`;
+      $("pi").style.width = `${(idx / deck.length) * 100}%`;
+
+      // 完成一輪結算畫面
+      if (idx >= deck.length) {
+        box.innerHTML = `
+          <div class="card">
+            <div class="q">完成！${score} / ${deck.length}</div>
+            <div class="s">${masteryText()}</div>
+          </div>
+          <div class="row">
+            ${missed.size ? `<button class="action-btn" id="retry">重練答錯的（${missed.size}）</button>` : ""}
+            <button class="action-btn p" id="again">再練一輪</button>
+          </div>
+        `;
+        $("again").onclick = start;
+        if ($("retry")) $("retry").onclick = () => startWith(ALL.filter(x => missed.has(x.b)));
+        return;
+      }
+
+      const item = deck[idx];
+      flip = false;
+
+      if (mode === "card") {
+        renderFlashcard(item);
+      } else if (mode === "spell") {
+        renderSpell(item);
+      } else {
+        renderChoice(item, mode === "e2c");
+      }
+    }
+
+    // 模式一：閃卡
+    function renderFlashcard(item) {
+      box.innerHTML = `
+        <div class="card" id="c">
+          <div class="q">${esc(item.w)}</div>
+          <div class="s">點一下翻面</div>
+        </div>
+        <div class="row" id="jb" style="display:none">
+          <button class="no" id="n">不會</button>
+          <button class="ok" id="y">會了</button>
+        </div>
+      `;
+
+      $("c").onclick = () => {
+        flip = !flip;
+        $("c").innerHTML = flip
+          ? `<div class="q">${esc(item.m)}</div><div class="s">${esc(item.w)}</div>`
+          : `<div class="q">${esc(item.w)}</div><div class="s">點一下翻面</div>`;
+        $("jb").style.display = flip ? "flex" : "none";
+      };
+
+      $("y").onclick = () => { score++; mark(item, true); idx++; show(); };
+      $("n").onclick = () => { mark(item, false); idx++; show(); };
+    }
+
+    // 模式二：寫中文
+    function renderSpell(item) {
+      box.innerHTML = `
+        <div class="card">
+          <div class="q">${esc(item.w)}</div>
+          <div class="s">寫出中文意思</div>
+        </div>
+        <input id="in" autocomplete="off" placeholder="輸入中文後按 Enter">
+        <div class="row">
+          <button class="action-btn p" id="ck">確認</button>
+        </div>
+        <div id="fb"></div>
+      `;
+
+      const inp = $("in");
+      inp.focus();
+      let state = 0; // 0: 待作答, 1: 需自評, 2: 已答對待進下一題
+
+      const finish = ok => {
+        if (ok) score++;
+        mark(item, ok);
+        idx++;
+        show();
+      };
+
+      const check = () => {
+        if (state === 2) {
+          idx++;
+          show();
+          return;
+        }
+        if (state === 1) return;
+
+        const val = inp.value.trim();
+        const parts = item.m.split(/[、／]/).map(s => s.trim());
+
+        if (val && (val === item.m || parts.includes(val))) {
+          state = 2;
+          score++;
+          mark(item, true);
+          $("fb").innerHTML = `
+            <div class="card ok">
+              <div class="q">✓ ${esc(item.m)}</div>
+              <div class="s" style="color:inherit">按 Enter 下一題</div>
+            </div>
+          `;
+          $("ck").textContent = "下一題";
+          return;
+        }
+
+        state = 1;
+        $("ck").style.display = "none";
+        $("fb").innerHTML = `
+          <div class="card">
+            <div class="s">原本答案</div>
+            <div class="q">${esc(item.m)}</div>
+            <div class="s">你寫的：${esc(val) || "（空白）"}</div>
+            <div class="row">
+              <button class="ok" id="y">我的也對</button>
+              <button class="no" id="n">我答錯了</button>
+            </div>
+          </div>
+        `;
+        $("y").onclick = () => finish(true);
+        $("n").onclick = () => finish(false);
+      };
+
+      $("ck").onclick = check;
+      inp.onkeydown = e => {
+        if (e.key === "Enter") check();
+      };
+    }
+
+    // 模式三／四：英→中、中→英選擇題
+    function renderChoice(item, isE2C) {
+      const key = isE2C ? "m" : "w";
+      const distractors = shuffle(ALL.filter(y => y !== item && y[key] !== item[key])).slice(0, 3);
+      const options = shuffle([item, ...distractors]);
+
+      box.innerHTML = `
+        <div class="card">
+          <div class="q">${esc(isE2C ? item.w : item.m)}</div>
+        </div>
+        <div class="opts">
+          ${options.map((o, k) => `<button data-k="${k}">${esc(o[key])}</button>`).join("")}
+        </div>
+      `;
+
+      let answered = false;
+      const optsEl = box.querySelector(".opts");
+
+      optsEl.onclick = e => {
+        const btn = e.target.closest("button[data-k]");
+        if (!btn || answered) return;
+        answered = true;
+
+        const chosen = options[Number(btn.dataset.k)];
+        const ok = chosen === item;
+        if (ok) score++;
+        mark(item, ok);
+
+        btn.classList.add(ok ? "ok" : "no");
+        if (!ok) {
+          [...optsEl.children].forEach((b, j) => {
+            if (options[j] === item) b.classList.add("ok");
+          });
+        }
+
+        nextTimer = setTimeout(() => {
+          nextTimer = null;
+          idx++;
+          show();
+        }, ok ? 600 : 1500);
+      };
+    }
+
+    // 星號：每題右上角的 ☆／★ 按鈕
+    function speak(t) {
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = "en-US";
+        u.rate = 0.9;
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function addStarButton(item) {
+      const old = $("spk");
+      if (old) old.remove();
+      if (mode !== "c2e" && "speechSynthesis" in window) {
+        const sp = document.createElement("button");
+        sp.id = "spk";
+        sp.type = "button";
+        sp.textContent = "🔊";
+        sp.setAttribute("aria-label", "發音");
+        sp.onmousedown = e => e.preventDefault();
+        sp.onclick = e => { e.stopPropagation(); speak(item.b); };
+        box.appendChild(sp);
+      }
+      const b = document.createElement("button");
+      b.id = "star";
+      b.type = "button";
+      b.setAttribute("aria-label", "加星號");
+      const upd = () => {
+        const on = stars.has(item.b);
+        b.textContent = on ? "★" : "☆";
+        b.classList.toggle("on", on);
+      };
+      upd();
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = e => {
+        e.stopPropagation();
+        if (stars.has(item.b)) stars.delete(item.b); else stars.add(item.b);
+        saveStars();
+        upd();
+      };
+      box.appendChild(b);
+    }
+
+    function updateCounts() {
+      $("nStar").textContent = stars.size;
+      $("nWrong").textContent = wrong.size;
+    }
+
+    // 星號／錯題本管理面板：可搜尋加入、單筆移除、清空
+    function openPanel(kind) {
+      const isStar = kind === "star";
+      const set = isStar ? stars : wrong;
+      const title = isStar ? "⭐ 星號單字" : "📕 錯題本";
+      const persist = isStar ? saveStars : () => { saveWrong(); };
+      let pn = $("pn");
+      if (!pn) {
+        pn = document.createElement("div");
+        pn.id = "pn";
+        document.body.appendChild(pn);
+      }
+      pn.hidden = false;
+      pn.innerHTML = `
+        <div class="pn-h"><b>${title}</b><button id="pclose" type="button">關閉</button></div>
+        <input id="psearch" placeholder="搜尋單字或中文，勾選後加入" autocomplete="off">
+        <div id="pres"></div>
+        <div id="plist"></div>`;
+      let q = "";
+      const selL = new Set(), selR = new Set();
+      const row = (i, S, tag) => {
+        const it = ALL[i];
+        return `<label class="pr"><input type="checkbox" data-s="${tag}" data-i="${i}" ${S.has(i) ? "checked" : ""}><div><b>${esc(it.w)}</b><div class="s">${esc(it.m)}</div></div></label>`;
+      };
+      const bar = (a, n, label, cls) =>
+        `<div class="bar"><button type="button" data-a="all${a}">全選</button><button type="button" data-a="none${a}">取消</button><button type="button" class="${cls}" data-a="do${a}" ${n ? "" : "disabled"}>${label}（${n}）</button></div>`;
+      let resIdx = [];
+      const render = () => {
+        const listIdx = ALL.map((x, i) => i).filter(i => set.has(ALL[i].b));
+        [...selL].forEach(i => { if (!set.has(ALL[i].b)) selL.delete(i); });
+        const t = q.trim().toLowerCase();
+        resIdx = t ? ALL.map((x, i) => i).filter(i => !set.has(ALL[i].b) && (ALL[i].b.toLowerCase().includes(t) || ALL[i].m.includes(t))).slice(0, 30) : [];
+        $("pres").innerHTML = t
+          ? `<div class="pn-t">搜尋結果</div>${resIdx.length ? bar("R", selR.size, "加入選取", "add") + resIdx.map(i => row(i, selR, "r")).join("") : '<div class="s">找不到</div>'}`
+          : "";
+        $("plist").innerHTML = `<div class="pn-t">目前清單 <span class="s">${set.size} 字</span></div>` +
+          (listIdx.length ? bar("L", selL.size, "移除選取", "del") + listIdx.map(i => row(i, selL, "l")).join("") : '<div class="s">還沒有單字</div>');
+      };
+      $("psearch").oninput = e => { q = e.target.value; selR.clear(); render(); };
+      pn.onchange = e => {
+        const c = e.target;
+        if (c.type !== "checkbox") return;
+        const S = c.dataset.s === "r" ? selR : selL;
+        const i = Number(c.dataset.i);
+        if (c.checked) S.add(i); else S.delete(i);
+        render();
+      };
+      pn.onclick = e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.id === "pclose") {
+          pn.hidden = true;
+          const old = $("star");
+          if (old) old.remove();
+          if (deck.length && idx < deck.length) addStarButton(deck[idx]);
+          return;
+        }
+        const a = b.dataset.a;
+        if (!a) return;
+        if (a === "allL") ALL.forEach((x, i) => { if (set.has(x.b)) selL.add(i); });
+        else if (a === "noneL") selL.clear();
+        else if (a === "allR") resIdx.forEach(i => selR.add(i));
+        else if (a === "noneR") selR.clear();
+        else if (a === "doL") { selL.forEach(i => set.delete(ALL[i].b)); selL.clear(); persist(); }
+        else if (a === "doR") { selR.forEach(i => set.add(ALL[i].b)); selR.clear(); persist(); }
+        render();
+      };
+      render();
+    }
+
+    $("openStar").onclick = () => openPanel("star");
+    $("openWrong").onclick = () => openPanel("wrong");
+    updateCounts();
+
+    const _show = show;
+    show = function () {
+      _show();
+      if (idx < deck.length) addStarButton(deck[idx]);
+    };
+
+    // 啟動練習
+    start();
+  </script>
+</body>
+</html>
